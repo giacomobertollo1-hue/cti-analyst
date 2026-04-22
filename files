@@ -1,0 +1,968 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Cyber Threat Intelligence Agent</title>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --bg: #f5f4f0;
+    --surface: #ffffff;
+    --surface2: #f1efe8;
+    --border: rgba(0,0,0,0.12);
+    --border2: rgba(0,0,0,0.22);
+    --text: #1a1a18;
+    --text2: #5f5e5a;
+    --text3: #888780;
+    --radius-md: 8px;
+    --radius-lg: 12px;
+    --font-sans: 'IBM Plex Sans', system-ui, sans-serif;
+    --font-mono: 'IBM Plex Mono', 'Courier New', monospace;
+    --blue-bg: #E6F1FB; --blue-text: #0C447C; --blue-border: #B5D4F4;
+    --red-bg: #FAECE7;  --red-text: #993C1D;  --red-border: #F5C4B3;
+    --green-bg: #EAF3DE;--green-text: #3B6D11; --green-border: #C0DD97;
+    --sev-high-bg: #FCEBEB; --sev-high-text: #A32D2D;
+    --sev-med-bg: #FAEEDA;  --sev-med-text: #854F0B;
+    --sev-low-bg: #EAF3DE;  --sev-low-text: #3B6D11;
+  }
+
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #1a1a18;
+      --surface: #242422;
+      --surface2: #2c2c2a;
+      --border: rgba(255,255,255,0.10);
+      --border2: rgba(255,255,255,0.20);
+      --text: #f0ede6;
+      --text2: #b4b2a9;
+      --text3: #888780;
+      --blue-bg: #0C447C; --blue-text: #B5D4F4; --blue-border: #185FA5;
+      --red-bg: #993C1D;  --red-text: #F5C4B3;  --red-border: #D85A30;
+      --green-bg: #3B6D11;--green-text: #C0DD97; --green-border: #639922;
+      --sev-high-bg: #A32D2D; --sev-high-text: #F7C1C1;
+      --sev-med-bg: #854F0B;  --sev-med-text: #FAC775;
+      --sev-low-bg: #3B6D11;  --sev-low-text: #C0DD97;
+    }
+  }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--font-sans);
+    min-height: 100vh;
+    padding: 2rem 1rem;
+  }
+
+  .page { max-width: 860px; margin: 0 auto; }
+
+  .header { margin-bottom: 2rem; }
+  .header-eyebrow {
+    font-family: var(--font-mono);
+    font-size: 11px;
+    font-weight: 500;
+    text-transform: uppercase;
+    letter-spacing: 0.12em;
+    color: var(--text3);
+    margin-bottom: 6px;
+  }
+  .header-title { font-size: 26px; font-weight: 500; color: var(--text); }
+
+  .url-row { display: flex; gap: 8px; margin-bottom: 1rem; }
+  .url-row input {
+    flex: 1;
+    font-family: var(--font-mono);
+    font-size: 13px;
+    padding: 9px 14px;
+    background: var(--surface);
+    border: 0.5px solid var(--border2);
+    border-radius: var(--radius-md);
+    color: var(--text);
+    outline: none;
+    transition: border-color 0.15s;
+  }
+  .url-row input:focus { border-color: #378ADD; }
+  .url-row button {
+    padding: 0 20px;
+    font-family: var(--font-sans);
+    font-size: 13px;
+    font-weight: 500;
+    background: var(--surface);
+    border: 0.5px solid var(--border2);
+    border-radius: var(--radius-md);
+    color: var(--text);
+    cursor: pointer;
+    white-space: nowrap;
+    transition: background 0.15s;
+  }
+  .url-row button:hover { background: var(--surface2); }
+  .url-row button:disabled { opacity: 0.5; cursor: not-allowed; }
+
+  .status-bar {
+    font-family: var(--font-mono);
+    font-size: 12px;
+    color: var(--text3);
+    margin-bottom: 1.25rem;
+    min-height: 18px;
+  }
+  .status-bar.running { color: #BA7517; }
+  .status-bar.done    { color: #3B6D11; }
+  .status-bar.err     { color: #A32D2D; }
+
+  .placeholder {
+    text-align: center;
+    padding: 4rem 1rem;
+    border: 0.5px dashed var(--border2);
+    border-radius: var(--radius-lg);
+    color: var(--text3);
+    font-size: 14px;
+  }
+  .placeholder .icon { font-size: 28px; margin-bottom: 12px; }
+
+  .summary-bar {
+    padding: 12px 16px;
+    background: var(--surface2);
+    border-radius: var(--radius-md);
+    font-size: 13px;
+    color: var(--text2);
+    line-height: 1.65;
+    margin-bottom: 12px;
+  }
+
+  .results-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .section-full { grid-column: 1 / -1; }
+
+  .card {
+    background: var(--surface);
+    border: 0.5px solid var(--border);
+    border-radius: var(--radius-lg);
+    padding: 1rem 1.25rem;
+  }
+  .card-label {
+    font-size: 10px;
+    font-weight: 500;
+    text-transform: uppercase;
+    letter-spacing: 0.12em;
+    color: var(--text3);
+    margin-bottom: 10px;
+    font-family: var(--font-sans);
+  }
+
+  .actor-name { font-size: 20px; font-weight: 500; color: var(--text); }
+  .actor-aliases { font-size: 12px; color: var(--text3); margin-top: 4px; }
+
+  .severity-badge {
+    display: inline-block;
+    font-size: 10px;
+    font-weight: 500;
+    padding: 2px 9px;
+    border-radius: 99px;
+    margin-left: 8px;
+    vertical-align: middle;
+    font-family: var(--font-sans);
+  }
+  .sev-high { background: var(--sev-high-bg); color: var(--sev-high-text); }
+  .sev-med  { background: var(--sev-med-bg);  color: var(--sev-med-text);  }
+  .sev-low  { background: var(--sev-low-bg);  color: var(--sev-low-text);  }
+
+  .meta-table { width: 100%; border-collapse: collapse; font-size: 13px; margin-top: 12px; }
+  .meta-table td { padding: 5px 0; border-bottom: 0.5px solid var(--border); vertical-align: top; }
+  .meta-table td:first-child { color: var(--text3); width: 120px; padding-right: 12px; }
+  .meta-table tr:last-child td { border-bottom: none; }
+
+  .tag-group { margin-bottom: 12px; }
+  .tag-group-label { font-size: 11px; color: var(--text3); margin-bottom: 6px; }
+  .tag-list { display: flex; flex-wrap: wrap; gap: 6px; }
+  .tag {
+    font-size: 12px;
+    padding: 3px 10px;
+    border-radius: 99px;
+    border: 0.5px solid var(--border);
+    background: var(--surface2);
+    color: var(--text);
+  }
+  .tag.ttp    { background: var(--blue-bg);  color: var(--blue-text);  border-color: var(--blue-border);  }
+  .tag.target { background: var(--red-bg);   color: var(--red-text);   border-color: var(--red-border);   }
+  .tag.tactic { background: var(--green-bg); color: var(--green-text); border-color: var(--green-border); }
+
+  .tech-list { margin-top: 4px; }
+  .tech-item { padding: 7px 0; border-bottom: 0.5px solid var(--border); }
+  .tech-item:last-child { border-bottom: none; }
+  .tech-id { font-family: var(--font-mono); font-size: 11px; color: var(--text3); }
+  .tech-name { font-size: 13px; font-weight: 500; color: var(--text); margin-left: 8px; }
+  .tech-desc { font-size: 12px; color: var(--text2); margin-top: 2px; line-height: 1.5; }
+
+  .mitre-desc { font-size: 14px; color: var(--text); line-height: 1.7; margin-bottom: 12px; }
+
+  .disclaimer { font-size: 11px; color: var(--text3); margin-top: 14px; font-style: italic; }
+
+  @import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500&display=swap');
+
+  @media (max-width: 580px) {
+    .results-grid { grid-template-columns: 1fr; }
+    .section-full { grid-column: 1; }
+  }
+
+  /* ── Instrumentation panel ─────────────────────────────────────────────── */
+  .otel-panel {
+    margin-top: 2rem;
+    border: 0.5px solid var(--border2);
+    border-radius: var(--radius-lg);
+    overflow: hidden;
+  }
+  .otel-summary {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 12px 16px;
+    cursor: pointer;
+    font-size: 13px;
+    font-weight: 500;
+    color: var(--text);
+    background: var(--surface2);
+    list-style: none;
+    user-select: none;
+  }
+  .otel-summary::-webkit-details-marker { display: none; }
+  .otel-summary-icon {
+    font-size: 10px;
+    color: var(--text3);
+    transition: transform 0.15s;
+  }
+  details[open] .otel-summary-icon { transform: rotate(180deg); }
+  .otel-badge {
+    font-size: 10px;
+    font-weight: 500;
+    padding: 2px 8px;
+    border-radius: 99px;
+    background: var(--surface);
+    border: 0.5px solid var(--border2);
+    color: var(--text2);
+    font-family: var(--font-mono);
+  }
+  .otel-badge.arize     { background: #E6F1FB; color: #0C447C; border-color: #B5D4F4; }
+  .otel-badge.braintrust{ background: #EAF3DE; color: #3B6D11; border-color: #C0DD97; }
+  @media (prefers-color-scheme: dark) {
+    .otel-badge.arize     { background: #0C447C; color: #B5D4F4; border-color: #185FA5; }
+    .otel-badge.braintrust{ background: #3B6D11; color: #C0DD97; border-color: #639922; }
+  }
+  .otel-body { padding: 16px; background: var(--surface); }
+
+  .otel-tabs { display: flex; gap: 4px; margin-bottom: 16px; border-bottom: 0.5px solid var(--border); padding-bottom: 12px; }
+  .otel-tab {
+    font-size: 12px;
+    padding: 5px 12px;
+    border-radius: var(--radius-md);
+    border: 0.5px solid transparent;
+    background: transparent;
+    color: var(--text3);
+    cursor: pointer;
+    font-family: var(--font-sans);
+    transition: background 0.12s, color 0.12s;
+  }
+  .otel-tab:hover { background: var(--surface2); color: var(--text); }
+  .otel-tab.active { background: var(--surface2); color: var(--text); border-color: var(--border2); }
+
+  .otel-prose { font-size: 13px; color: var(--text2); line-height: 1.65; margin-bottom: 14px; }
+  .otel-prose strong { color: var(--text); font-weight: 500; }
+  .otel-prose a { color: #185FA5; }
+
+  .code-block {
+    background: var(--surface2);
+    border: 0.5px solid var(--border);
+    border-radius: var(--radius-md);
+    padding: 12px 14px;
+    font-family: var(--font-mono);
+    font-size: 12px;
+    color: var(--text);
+    line-height: 1.7;
+    overflow-x: auto;
+    white-space: pre;
+    margin-bottom: 14px;
+  }
+
+  .step-list { display: flex; flex-direction: column; gap: 16px; }
+  .step { display: flex; gap: 14px; align-items: flex-start; }
+  .step-num {
+    width: 24px; height: 24px;
+    border-radius: 50%;
+    background: var(--surface2);
+    border: 0.5px solid var(--border2);
+    font-size: 11px; font-weight: 500;
+    display: flex; align-items: center; justify-content: center;
+    color: var(--text2);
+    flex-shrink: 0;
+    margin-top: 2px;
+  }
+  .step-content { flex: 1; }
+  .step-title { font-size: 13px; font-weight: 500; color: var(--text); margin-bottom: 8px; }
+
+  .spans-table { width: 100%; border-collapse: collapse; font-size: 12px; }
+  .spans-table th { text-align: left; font-weight: 500; color: var(--text3); padding: 0 8px 8px 0; border-bottom: 0.5px solid var(--border2); font-size: 11px; text-transform: uppercase; letter-spacing: 0.06em; }
+  .spans-table td { padding: 8px 8px 8px 0; border-bottom: 0.5px solid var(--border); vertical-align: top; color: var(--text2); }
+  .spans-table tr:last-child td { border-bottom: none; }
+  .span-badge { font-size: 10px; padding: 2px 7px; border-radius: 99px; font-weight: 500; white-space: nowrap; }
+  .span-badge.root  { background: #FAECE7; color: #993C1D; }
+  .span-badge.child { background: #E6F1FB; color: #0C447C; }
+  .span-badge.auto  { background: #EAF3DE; color: #3B6D11; }
+  @media (prefers-color-scheme: dark) {
+    .span-badge.root  { background: #993C1D; color: #F5C4B3; }
+    .span-badge.child { background: #0C447C; color: #B5D4F4; }
+    .span-badge.auto  { background: #3B6D11; color: #C0DD97; }
+  }
+
+  .endpoints-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 14px; }
+  .endpoint-card { background: var(--surface2); border: 0.5px solid var(--border); border-radius: var(--radius-md); padding: 10px 12px; }
+  .endpoint-label { font-size: 11px; font-weight: 500; color: var(--text3); margin-bottom: 4px; text-transform: uppercase; letter-spacing: 0.06em; }
+  .endpoint-card code { font-size: 12px; color: var(--text); font-family: var(--font-mono); }
+  .endpoint-note { font-size: 11px; color: var(--text3); margin-top: 4px; }
+  @media (max-width: 580px) { .endpoints-grid { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<div class="page">
+  <div class="header">
+    <div class="header-eyebrow">Threat Intelligence</div>
+    <div class="header-title">Cyber Attack Analyzer</div>
+  </div>
+
+  <div class="url-row">
+    <input type="text" id="urlInput"
+      placeholder="https://thehackernews.com/..."
+      value="https://thehackernews.com/2026/04/lotus-wiper-malware-targets-venezuelan.html" />
+    <button id="analyzeBtn" onclick="runAnalysis()">Analyze ↗</button>
+  </div>
+
+  <div class="status-bar" id="statusBar">Ready — paste a cybersecurity article URL and click Analyze</div>
+
+  <div id="resultsArea">
+    <div class="placeholder">
+      <div class="icon">◈</div>
+      <div>Analysis results will appear here</div>
+      <div style="font-size:12px;margin-top:6px">Threat actor · Targets · TTPs · MITRE profile</div>
+    </div>
+  </div>
+
+  <div class="disclaimer" id="disclaimer" style="display:none">
+    MITRE ATT&CK data sourced from live intelligence. Techniques mapped against MITRE ATT&CK Enterprise framework.
+  </div>
+
+  <!-- ── Instrumentation Panel ───────────────────────────────────────────── -->
+  <details class="otel-panel" id="otelPanel">
+    <summary class="otel-summary">
+      <span class="otel-summary-icon">&#9651;</span>
+      Observability &amp; instrumentation
+      <span class="otel-badge">OpenTelemetry</span>
+      <span class="otel-badge arize">Arize AX</span>
+      <span class="otel-badge braintrust">Braintrust</span>
+    </summary>
+
+    <div class="otel-body">
+
+      <!-- Tabs -->
+      <div class="otel-tabs">
+        <button class="otel-tab active" onclick="showTab('setup')">Setup</button>
+        <button class="otel-tab" onclick="showTab('python')">Python wrapper</button>
+        <button class="otel-tab" onclick="showTab('spans')">Span schema</button>
+        <button class="otel-tab" onclick="showTab('env')">Config</button>
+      </div>
+
+      <!-- Tab: Setup -->
+      <div class="otel-section" id="tab-setup">
+        <p class="otel-prose">This agent sends <strong>OpenInference-formatted</strong> traces to both Arize AX and Braintrust simultaneously via a Python companion script. Each analysis run produces a root span <code>cti.analyze</code> with four child spans. The Anthropic SDK call is auto-instrumented.</p>
+
+        <div class="step-list">
+          <div class="step">
+            <div class="step-num">1</div>
+            <div class="step-content">
+              <div class="step-title">Install dependencies</div>
+              <pre class="code-block">pip install anthropic \
+  openinference-instrumentation-anthropic \
+  opentelemetry-sdk \
+  opentelemetry-exporter-otlp-proto-http \
+  arize-otel \
+  python-dotenv</pre>
+            </div>
+          </div>
+          <div class="step">
+            <div class="step-num">2</div>
+            <div class="step-content">
+              <div class="step-title">Create <code>.env</code> file</div>
+              <pre class="code-block">ANTHROPIC_API_KEY=sk-ant-...
+ARIZE_SPACE_ID=your-space-id        # Arize AX &gt; Space Settings
+ARIZE_API_KEY=your-api-key          # Arize AX &gt; Space Settings
+BRAINTRUST_API_KEY=your-bt-key      # Braintrust &gt; Settings &gt; API Keys</pre>
+            </div>
+          </div>
+          <div class="step">
+            <div class="step-num">3</div>
+            <div class="step-content">
+              <div class="step-title">Run the instrumented agent</div>
+              <pre class="code-block">python instrumentation.py
+# or with a custom URL:
+python instrumentation.py --url "https://thehackernews.com/..."</pre>
+            </div>
+          </div>
+          <div class="step">
+            <div class="step-num">4</div>
+            <div class="step-content">
+              <div class="step-title">View traces</div>
+              <p class="otel-prose" style="margin:0">
+                <strong>Arize AX</strong> → app.arize.com &gt; Tracing &gt; project <code>cti-agent</code><br>
+                <strong>Braintrust</strong> → braintrust.dev &gt; project <code>cti-agent</code> &gt; Traces
+              </p>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Tab: Python wrapper -->
+      <div class="otel-section" id="tab-python" style="display:none">
+        <p class="otel-prose">The companion script <code>instrumentation.py</code> wraps the same agent logic with manual OTel spans and auto-instrumentation of the Anthropic SDK. Traces fan out to both exporters via a shared <code>TracerProvider</code>.</p>
+        <pre class="code-block">from arize.otel import register
+from openinference.instrumentation.anthropic import AnthropicInstrumentor
+from opentelemetry.sdk.trace.export import BatchSpanProcessor
+from opentelemetry.exporter.otlp.proto.http.trace_exporter import OTLPSpanExporter
+
+# ── Arize AX exporter ────────────────────────────────────────────
+arize_exporter = OTLPSpanExporter(
+    endpoint="https://otlp.arize.com/v1/traces",
+    headers={
+        "space_id": ARIZE_SPACE_ID,
+        "api_key":  ARIZE_API_KEY,
+    },
+)
+
+# ── Braintrust exporter ──────────────────────────────────────────
+braintrust_exporter = OTLPSpanExporter(
+    endpoint="https://api.braintrust.dev/otel/v1/traces",
+    headers={
+        "Authorization":       f"Bearer {BRAINTRUST_API_KEY}",
+        "x-bt-parent-project": "cti-agent",
+    },
+)
+
+# ── Shared TracerProvider with dual processors ───────────────────
+from opentelemetry.sdk import trace as trace_sdk
+from opentelemetry.sdk.resources import Resource
+
+tracer_provider = trace_sdk.TracerProvider(
+    resource=Resource({"service.name": "cti-agent", "model_id": "cti-agent"})
+)
+tracer_provider.add_span_processor(BatchSpanProcessor(arize_exporter))
+tracer_provider.add_span_processor(BatchSpanProcessor(braintrust_exporter))
+
+# ── Auto-instrument Anthropic SDK ────────────────────────────────
+AnthropicInstrumentor().instrument(tracer_provider=tracer_provider)
+
+# ── Manual spans around each agent step ─────────────────────────
+tracer = tracer_provider.get_tracer("cti-agent")
+
+with tracer.start_as_current_span("cti.analyze") as root:
+    root.set_attribute("cti.url", url)
+    with tracer.start_as_current_span("cti.fetch_article"):
+        pass  # I/O step
+    with tracer.start_as_current_span("cti.llm_analysis"):
+        response = client.messages.create(...)   # auto-instrumented
+    with tracer.start_as_current_span("cti.parse_output") as s:
+        result = parse(response)
+        s.set_attribute("cti.confidence", result["confidence"])
+    with tracer.start_as_current_span("cti.enrich_span"):
+        root.set_attribute("cti.actor.name", result["threat_actor"]["name"])
+
+tracer_provider.force_flush(timeout_millis=10_000)</pre>
+      </div>
+
+      <!-- Tab: Span schema -->
+      <div class="otel-section" id="tab-spans" style="display:none">
+        <p class="otel-prose">Every analysis run emits this span tree. Attributes follow the <a href="https://arize-ai.github.io/openinference/" target="_blank">OpenInference semantic conventions</a>.</p>
+        <table class="spans-table">
+          <thead>
+            <tr><th>Span name</th><th>Type</th><th>Key attributes</th></tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><code>cti.analyze</code></td>
+              <td><span class="span-badge root">root</span></td>
+              <td><code>cti.url</code> · <code>cti.actor.name</code> · <code>cti.actor.severity</code> · <code>cti.mitre.group_id</code> · <code>cti.targets.sectors</code></td>
+            </tr>
+            <tr>
+              <td><code>cti.fetch_article</code></td>
+              <td><span class="span-badge child">child</span></td>
+              <td><code>cti.url</code></td>
+            </tr>
+            <tr>
+              <td><code>cti.llm_analysis</code></td>
+              <td><span class="span-badge child">child</span></td>
+              <td><code>llm.model</code> · <code>cti.step</code></td>
+            </tr>
+            <tr>
+              <td><code>anthropic.messages.create</code></td>
+              <td><span class="span-badge auto">auto</span></td>
+              <td><code>llm.input_messages</code> · <code>llm.output_messages</code> · <code>llm.token_count.prompt</code> · <code>llm.token_count.completion</code> · <code>tool_calls</code></td>
+            </tr>
+            <tr>
+              <td><code>cti.parse_output</code></td>
+              <td><span class="span-badge child">child</span></td>
+              <td><code>cti.threat_actor</code> · <code>cti.confidence</code> · <code>cti.tactic_count</code> · <code>cti.technique_count</code></td>
+            </tr>
+            <tr>
+              <td><code>cti.enrich_span</code></td>
+              <td><span class="span-badge child">child</span></td>
+              <td><code>cti.actor.name</code></td>
+            </tr>
+          </tbody>
+        </table>
+        <p class="otel-prose" style="margin-top:12px">The <code>anthropic.messages.create</code> span is emitted automatically by <code>AnthropicInstrumentor</code> — no manual code required. It captures full prompt/completion text and token counts.</p>
+      </div>
+
+      <!-- Tab: Config -->
+      <div class="otel-section" id="tab-env" style="display:none">
+        <p class="otel-prose">Copy this template to a <code>.env</code> file in the same directory as <code>instrumentation.py</code>.</p>
+        <pre class="code-block"># ── Anthropic ────────────────────────────────────────────────────
+ANTHROPIC_API_KEY=sk-ant-api03-...
+
+# ── Arize AX ─────────────────────────────────────────────────────
+# Find both at: app.arize.com > Space Settings > API Keys
+ARIZE_SPACE_ID=abcdef123456
+ARIZE_API_KEY=your-arize-api-key
+
+# ── Braintrust ───────────────────────────────────────────────────
+# Find at: braintrust.dev > Settings > API Keys
+BRAINTRUST_API_KEY=sk-braintr-...</pre>
+
+        <div class="endpoints-grid">
+          <div class="endpoint-card">
+            <div class="endpoint-label">Arize AX — OTLP endpoint</div>
+            <code>https://otlp.arize.com/v1/traces</code>
+            <div class="endpoint-note">HTTP/protobuf · headers: space_id, api_key</div>
+          </div>
+          <div class="endpoint-card">
+            <div class="endpoint-label">Braintrust — OTLP endpoint</div>
+            <code>https://api.braintrust.dev/otel/v1/traces</code>
+            <div class="endpoint-note">HTTP/protobuf · header: Authorization: Bearer &lt;key&gt;</div>
+          </div>
+        </div>
+      </div>
+
+    </div>
+  </details>
+
+</div>
+
+<script>
+async function runAnalysis() {
+  const url = document.getElementById('urlInput').value.trim();
+  if (!url || !url.startsWith('http')) {
+    setStatus('Please enter a valid URL starting with https://', 'err');
+    return;
+  }
+  const btn = document.getElementById('analyzeBtn');
+  btn.disabled = true;
+  setStatus('[ 1/4 ] Fetching article...', 'running');
+  document.getElementById('resultsArea').innerHTML = '<div class="placeholder"><div class="icon">◈</div><div>Analyzing...</div></div>';
+  document.getElementById('disclaimer').style.display = 'none';
+
+  const steps = [
+    '[ 2/4 ] Extracting threat indicators...',
+    '[ 3/4 ] Mapping TTPs to MITRE ATT&CK...',
+    '[ 4/4 ] Building threat actor profile...'
+  ];
+  let stepIdx = 0;
+  const stepInterval = setInterval(() => {
+    if (stepIdx < steps.length) setStatus(steps[stepIdx++], 'running');
+    else clearInterval(stepInterval);
+  }, 4000);
+
+  try {
+    // All API calls go through the local server — avoids CORS restrictions
+    const res = await fetch('/api/analyze', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ url })
+    });
+
+    clearInterval(stepInterval);
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error || 'Server error');
+    const result = data;
+
+    renderResults(result);
+    setStatus('Analysis complete', 'done');
+    document.getElementById('disclaimer').style.display = 'block';
+  } catch(err) {
+    clearInterval(stepInterval);
+    setStatus('Error: ' + err.message, 'err');
+    document.getElementById('resultsArea').innerHTML =
+      `<div class="placeholder"><div class="icon">◈</div><div style="color:var(--sev-high-text)">Analysis failed</div><div style="font-size:12px;margin-top:6px">${err.message}</div></div>`;
+  }
+  btn.disabled = false;
+}
+
+function setStatus(msg, type) {
+  const el = document.getElementById('statusBar');
+  el.textContent = msg;
+  el.className = 'status-bar' + (type ? ' ' + type : '');
+}
+
+function sevBadge(s) {
+  const cls = s === 'high' ? 'sev-high' : s === 'medium' ? 'sev-med' : 'sev-low';
+  return `<span class="severity-badge ${cls}">${s}</span>`;
+}
+
+function tags(arr, cls) {
+  if (!arr || !arr.length) return `<span style="font-size:13px;color:var(--text3)">None identified</span>`;
+  return arr.map(t => `<span class="tag ${cls}">${t}</span>`).join('');
+}
+
+function showTab(id) {
+  ['setup','python','spans','env'].forEach(t => {
+    document.getElementById('tab-' + t).style.display = t === id ? '' : 'none';
+  });
+  document.querySelectorAll('.otel-tab').forEach((btn, i) => {
+    btn.classList.toggle('active', ['setup','python','spans','env'][i] === id);
+  });
+}
+
+function renderResults(r) {
+  const ta    = r.threat_actor   || {};
+  const tgt   = r.targets        || {};
+  const ttps  = r.ttps           || {};
+  const mitre = r.mitre_profile  || {};
+
+  const aliases = (ta.also_known_as || []).length
+    ? `<div class="actor-aliases">Also known as: ${ta.also_known_as.join(', ')}</div>` : '';
+
+  const techniques = (ttps.techniques || []).map(t => `
+    <div class="tech-item">
+      <span class="tech-id">${t.id || ''}</span>
+      <span class="tech-name">${t.name || ''}</span>
+      <div class="tech-desc">${t.description || ''}</div>
+    </div>`).join('') || `<div style="color:var(--text3);font-size:13px;padding-top:4px">None identified</div>`;
+
+  document.getElementById('resultsArea').innerHTML = `
+    <div class="summary-bar">
+      <strong>Summary</strong> — ${r.article_summary || 'N/A'}
+      <span style="margin-left:10px;font-size:11px;color:var(--text3)">Confidence: <strong style="color:var(--text2)">${r.confidence || 'N/A'}</strong></span>
+    </div>
+
+    <div class="results-grid">
+      <div class="card">
+        <div class="card-label">Threat actor</div>
+        <div class="actor-name">${ta.name || 'Unknown'}${sevBadge(ta.severity || 'low')}</div>
+        ${aliases}
+        <table class="meta-table">
+          <tr><td>Origin</td><td>${ta.origin || 'Unknown'}</td></tr>
+          <tr><td>Motivation</td><td>${ta.motivation || 'Unknown'}</td></tr>
+          <tr><td>Active since</td><td>${ta.active_since || 'Unknown'}</td></tr>
+          <tr><td>MITRE ID</td><td style="font-family:var(--font-mono)">${mitre.group_id || 'Not in MITRE'}</td></tr>
+        </table>
+      </div>
+
+      <div class="card">
+        <div class="card-label">Targets</div>
+        <div class="tag-group">
+          <div class="tag-group-label">Sectors</div>
+          <div class="tag-list">${tags(tgt.sectors, 'target')}</div>
+        </div>
+        <div class="tag-group">
+          <div class="tag-group-label">Geographies</div>
+          <div class="tag-list">${tags(tgt.geographies, '')}</div>
+        </div>
+        <div class="tag-group" style="margin-bottom:0">
+          <div class="tag-group-label">Specific assets</div>
+          <div class="tag-list">${tags(tgt.specific_assets, '')}</div>
+        </div>
+      </div>
+
+      <div class="card section-full">
+        <div class="card-label">Tactics, techniques &amp; procedures</div>
+        <div class="tag-group">
+          <div class="tag-group-label">MITRE ATT&CK tactics</div>
+          <div class="tag-list">${tags(ttps.tactics, 'tactic')}</div>
+        </div>
+        <div class="tag-group">
+          <div class="tag-group-label">Malware &amp; tools</div>
+          <div class="tag-list">${tags(ttps.malware_tools, 'ttp')}</div>
+        </div>
+        <div>
+          <div class="tag-group-label">Techniques</div>
+          <div class="tech-list">${techniques}</div>
+        </div>
+      </div>
+
+      <div class="card section-full">
+        <div class="card-label">MITRE ATT&CK threat actor profile</div>
+        <div class="mitre-desc">${mitre.description || 'No MITRE profile available for this actor.'}</div>
+        ${(mitre.associated_campaigns || []).length ? `
+        <div class="tag-group">
+          <div class="tag-group-label">Associated campaigns</div>
+          <div class="tag-list">${tags(mitre.associated_campaigns, '')}</div>
+        </div>` : ''}
+        ${(mitre.notable_techniques || []).length ? `
+        <div class="tag-group" style="margin-bottom:0">
+          <div class="tag-group-label">Notable techniques</div>
+          <div class="tag-list">${tags(mitre.notable_techniques, 'ttp')}</div>
+        </div>` : ''}
+      </div>
+    </div>`;
+}
+</script>
+</body>
+</html>
+
+web: gunicorn server:app --bind 0.0.0.0:$PORT --timeout 120 --workers 2
+
+[build]
+builder = "NIXPACKS"
+
+[deploy]
+startCommand = "gunicorn server:app --bind 0.0.0.0:$PORT --timeout 120 --workers 2"
+healthcheckPath = "/"
+healthcheckTimeout = 30
+restartPolicyType = "ON_FAILURE"
+
+services:
+  - type: web
+    name: cti-agent
+    runtime: python
+    buildCommand: pip install -r requirements.txt
+    startCommand: gunicorn server:app --bind 0.0.0.0:$PORT --timeout 120 --workers 2
+    envVars:
+      - key: ANTHROPIC_API_KEY
+        sync: false          # you paste this in Render dashboard
+      - key: ARIZE_SPACE_ID
+        sync: false
+      - key: ARIZE_API_KEY
+        sync: false
+      - key: BRAINTRUST_API_KEY
+        sync: false
+
+flask
+gunicorn
+anthropic
+python-dotenv
+openinference-instrumentation-anthropic
+opentelemetry-sdk
+opentelemetry-exporter-otlp-proto-http
+arize-otel
+
+"""
+CTI Agent — Production Server
+==============================
+Serves the frontend and proxies /api/analyze to Anthropic.
+Reads PORT from environment (set by Railway/Render automatically).
+
+Local dev:   python server.py
+Production:  gunicorn server:app  (Procfile handles this)
+"""
+
+import os, json, re
+from pathlib import Path
+from dotenv import load_dotenv
+
+load_dotenv()
+
+from flask import Flask, request, jsonify, send_from_directory
+import anthropic
+
+# ── Optional: Arize AX + Braintrust tracing ──────────────────────────────────
+ARIZE_SPACE_ID     = os.getenv("ARIZE_SPACE_ID")
+ARIZE_API_KEY      = os.getenv("ARIZE_API_KEY")
+BRAINTRUST_API_KEY = os.getenv("BRAINTRUST_API_KEY")
+TRACING_ENABLED    = all([ARIZE_SPACE_ID, ARIZE_API_KEY, BRAINTRUST_API_KEY])
+
+tracer = None
+tracer_provider = None
+
+if TRACING_ENABLED:
+    try:
+        from opentelemetry.sdk import trace as trace_sdk
+        from opentelemetry.sdk.resources import Resource
+        from opentelemetry.sdk.trace.export import BatchSpanProcessor
+        from opentelemetry.exporter.otlp.proto.http.trace_exporter import OTLPSpanExporter
+        from opentelemetry import trace as trace_api
+        from openinference.instrumentation.anthropic import AnthropicInstrumentor
+
+        tracer_provider = trace_sdk.TracerProvider(
+            resource=Resource({"service.name": "cti-agent", "model_id": "cti-agent"})
+        )
+        tracer_provider.add_span_processor(BatchSpanProcessor(OTLPSpanExporter(
+            endpoint="https://otlp.arize.com/v1/traces",
+            headers={"space_id": ARIZE_SPACE_ID, "api_key": ARIZE_API_KEY},
+        )))
+        tracer_provider.add_span_processor(BatchSpanProcessor(OTLPSpanExporter(
+            endpoint="https://api.braintrust.dev/otel/v1/traces",
+            headers={"Authorization": f"Bearer {BRAINTRUST_API_KEY}", "x-bt-parent-project": "cti-agent"},
+        )))
+        trace_api.set_tracer_provider(tracer_provider)
+        AnthropicInstrumentor().instrument(tracer_provider=tracer_provider)
+        tracer = trace_api.get_tracer("cti-agent")
+        print("[tracing] Arize AX + Braintrust enabled")
+    except ImportError as e:
+        print(f"[tracing] Skipped — missing packages: {e}")
+        TRACING_ENABLED = False
+else:
+    print("[tracing] Disabled — set ARIZE_SPACE_ID, ARIZE_API_KEY, BRAINTRUST_API_KEY to enable")
+
+# ── Anthropic client ──────────────────────────────────────────────────────────
+ANTHROPIC_API_KEY = os.getenv("ANTHROPIC_API_KEY")
+if not ANTHROPIC_API_KEY:
+    raise RuntimeError("ANTHROPIC_API_KEY environment variable is not set")
+
+client = anthropic.Anthropic(api_key=ANTHROPIC_API_KEY)
+
+SYSTEM_PROMPT = """You are an expert cyber threat intelligence analyst. You will be given a URL to a cybersecurity article. Your job is to analyze the article and extract structured intelligence.
+
+Return ONLY a valid JSON object with NO markdown formatting, NO backticks, NO extra text:
+
+{
+  "threat_actor": {
+    "name": "name of threat actor/group or 'Unknown'",
+    "also_known_as": ["aliases"],
+    "origin": "suspected country/region or 'Unknown'",
+    "motivation": "espionage|financial|hacktivism|destruction|Unknown",
+    "active_since": "year or period or 'Unknown'",
+    "severity": "high|medium|low"
+  },
+  "targets": {
+    "sectors": ["targeted industry sectors"],
+    "geographies": ["targeted countries or regions"],
+    "specific_assets": ["specific systems or infrastructure targeted"]
+  },
+  "ttps": {
+    "tactics": ["MITRE ATT&CK tactic names"],
+    "techniques": [{"id": "T1XXX", "name": "technique name", "description": "one sentence"}],
+    "malware_tools": ["malware names and tools"]
+  },
+  "mitre_profile": {
+    "group_id": "GXXXX or null",
+    "description": "2-3 sentence overview from MITRE ATT&CK",
+    "associated_campaigns": ["campaign names"],
+    "notable_techniques": ["T1XXX", "T1XXX"],
+    "references": ["reference names"]
+  },
+  "article_summary": "2-3 sentence summary",
+  "confidence": "high|medium|low"
+}"""
+
+
+def extract_json(text):
+    cleaned = re.sub(r'```json\s*', '', text, flags=re.IGNORECASE)
+    cleaned = re.sub(r'```\s*', '', cleaned).strip()
+    try:
+        return json.loads(cleaned)
+    except json.JSONDecodeError:
+        pass
+    match = re.search(r'\{[\s\S]*\}', cleaned)
+    if match:
+        try:
+            return json.loads(match.group())
+        except json.JSONDecodeError:
+            pass
+    return None
+
+
+def run_analysis(url: str) -> dict:
+    def _do_analysis(root_span=None):
+        def set_attr(k, v):
+            if root_span:
+                root_span.set_attribute(k, str(v))
+
+        set_attr("cti.url", url)
+
+        # Call 1: web search + full analysis
+        response = client.messages.create(
+            model="claude-sonnet-4-20250514",
+            max_tokens=3000,
+            system=SYSTEM_PROMPT,
+            tools=[{"type": "web_search_20250305", "name": "web_search"}],
+            messages=[{"role": "user", "content":
+                f"Analyze this cybersecurity article and extract threat intelligence: {url}\n\n"
+                "Use web search to fetch the article and look up relevant MITRE ATT&CK info. "
+                "Return only valid compact JSON."
+            }]
+        )
+        raw = "".join(b.text for b in response.content if hasattr(b, "text"))
+        result = extract_json(raw)
+
+        # Call 2: retry without tools if truncated or failed
+        if result is None or response.stop_reason == "max_tokens":
+            response2 = client.messages.create(
+                model="claude-sonnet-4-20250514",
+                max_tokens=2000,
+                system=SYSTEM_PROMPT,
+                messages=[{"role": "user", "content":
+                    f"Analyze this cybersecurity article: {url}\n\n"
+                    "Return ONLY compact valid JSON. Keep all string values under 20 words."
+                }]
+            )
+            raw2 = "".join(b.text for b in response2.content if hasattr(b, "text"))
+            result = extract_json(raw2)
+
+        # Call 3: JSON repair pass
+        if result is None:
+            repair = client.messages.create(
+                model="claude-sonnet-4-20250514",
+                max_tokens=2000,
+                messages=[{"role": "user", "content":
+                    f"Fix the syntax errors in this JSON and return ONLY valid JSON, no markdown:\n\n{raw[:3000]}"
+                }]
+            )
+            raw3 = "".join(b.text for b in repair.content if hasattr(b, "text"))
+            result = extract_json(raw3)
+
+        if result is None:
+            raise ValueError("Could not parse a valid JSON response after 3 attempts.")
+
+        actor = result.get("threat_actor", {})
+        mitre = result.get("mitre_profile", {})
+        set_attr("cti.actor.name",     actor.get("name", "unknown"))
+        set_attr("cti.actor.severity", actor.get("severity", "unknown"))
+        set_attr("cti.mitre.group_id", mitre.get("group_id") or "N/A")
+        set_attr("cti.confidence",     result.get("confidence", "unknown"))
+        return result
+
+    if tracer:
+        with tracer.start_as_current_span("cti.analyze") as span:
+            return _do_analysis(root_span=span)
+    return _do_analysis()
+
+
+# ── Flask app ─────────────────────────────────────────────────────────────────
+THIS_DIR = Path(__file__).parent
+app = Flask(__name__, static_folder=str(THIS_DIR))
+
+
+@app.route("/")
+def index():
+    return send_from_directory(THIS_DIR, "index.html")
+
+
+@app.route("/api/analyze", methods=["POST", "OPTIONS"])
+def analyze():
+    if request.method == "OPTIONS":
+        return "", 204
+    data = request.get_json(silent=True) or {}
+    url = data.get("url", "").strip()
+    if not url or not url.startswith("http"):
+        return jsonify({"error": "Invalid URL"}), 400
+    try:
+        return jsonify(run_analysis(url))
+    except Exception as e:
+        return jsonify({"error": str(e)}), 500
+
+
+@app.after_request
+def add_cors(response):
+    response.headers["Access-Control-Allow-Origin"]  = "*"
+    response.headers["Access-Control-Allow-Headers"] = "Content-Type"
+    response.headers["Access-Control-Allow-Methods"] = "POST, OPTIONS"
+    return response
+
+
+if __name__ == "__main__":
+    port = int(os.getenv("PORT", 5000))
+    print(f"\n=== CTI Agent — http://localhost:{port} ===\n")
+    app.run(host="0.0.0.0", port=port, debug=False)
